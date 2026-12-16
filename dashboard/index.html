@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KAVACH-PULSE | Live Responder & Forensic Console</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #0b1120; color: #f8fafc; }
+    header { display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; background: #0f172a; border-bottom: 1px solid #1e293b; }
+    .brand { font-size: 1.15rem; font-weight: 800; color: #2dd4bf; letter-spacing: 0.5px; }
+    .status-strip { display: flex; gap: 10px; align-items: center; font-size: 0.8rem; }
+    .pill { padding: 5px 10px; border-radius: 999px; font-weight: 700; }
+    .pill-ok { background: #064e3b; color: #34d399; border: 1px solid #059669; }
+    .pill-warn { background: #7f1d1d; color: #fca5a5; border: 1px solid #dc2626; }
+    .grid { display: grid; grid-template-columns: 360px 1fr 380px; gap: 14px; padding: 14px; height: calc(100vh - 58px); }
+    .panel { background: #111827; border: 1px solid #1f2937; border-radius: 12px; display: flex; flex-direction: column; overflow: hidden; }
+    .panel-hdr { padding: 10px 14px; background: #1e293b; font-weight: 700; font-size: 0.85rem; color: #cbd5e1; display: flex; justify-content: space-between; }
+    .feed { overflow-y: auto; padding: 10px; flex: 1; }
+    .alert-item { background: #1e293b; border-left: 4px solid #e11d48; border-radius: 8px; padding: 10px; margin-bottom: 10px; cursor: pointer; transition: 0.15s; }
+    .alert-item.code-2 { border-left-color: #f59e0b; }
+    .alert-item.code-3 { border-left-color: #8b5cf6; }
+    .alert-item.active { outline: 2px solid #2dd4bf; background: #172554; }
+    .alert-title { font-size: 0.82rem; font-weight: 700; margin-bottom: 4px; }
+    .alert-meta { font-size: 0.72rem; color: #94a3b8; }
+    #map { flex: 1; width: 100%; min-height: 300px; }
+    .vitals-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 10px; background: #0f172a; border-top: 1px solid #1f2937; }
+    .vital-box { background: #1e293b; padding: 8px; border-radius: 8px; text-align: center; }
+    .vital-val { font-size: 1.15rem; font-weight: 800; color: #38bdf8; }
+    .vital-lbl { font-size: 0.68rem; color: #94a3b8; }
+    .forensic-body { padding: 14px; overflow-y: auto; flex: 1; font-size: 0.8rem; }
+    .code-box { background: #020617; color: #38bdf8; font-family: monospace; font-size: 0.7rem; padding: 8px; border-radius: 6px; word-break: break-all; margin: 4px 0 10px; border: 1px solid #1e293b; }
+    .qr-wrap { text-align: center; margin: 10px 0; }
+    .qr-wrap img { width: 155px; background: #fff; padding: 6px; border-radius: 8px; }
+    .btn { width: 100%; padding: 11px; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; background: #0d9488; color: #fff; font-size: 0.85rem; }
+    .btn:hover { background: #0f766e; }
+    .flags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .flag { font-size: 0.7rem; padding: 3px 8px; border-radius: 6px; background: #334155; color: #e2e8f0; }
+    .flag.on { background: #9f1239; color: #ffe4e6; }
+    @media (max-width: 1024px) { .grid { grid-template-columns: 1fr; height: auto; } #map { height: 320px; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">KAVACH-PULSE // RESPONDER & FORENSIC CONSOLE</div>
+    <div class="status-strip">
+      <span id="wsStatus" class="pill pill-warn">WS: CONNECTING...</span>
+      <span id="chainStatus" class="pill pill-ok">HASH CHAIN: INTACT</span>
+    </div>
+  </header>
+
+  <div class="grid">
+    <!-- Left: Live Alert Feed -->
+    <div class="panel">
+      <div class="panel-hdr">
+        <span>INCOMING LoRa ALERTS</span>
+        <span id="alertCount">0</span>
+      </div>
+      <div id="feed" class="feed">
+        <div style="color:#64748b; font-size:0.82rem; text-align:center; margin-top:30px;">
+          Waiting for 40-byte LoRa SOS packets...
+        </div>
+      </div>
+    </div>
+
+    <!-- Center: Live Map + Vitals -->
+    <div class="panel">
+      <div class="panel-hdr">
+        <span>LIVE GNSS TRIANGULATION (CHENNAI GATEWAY)</span>
+        <span id="coordsLabel">--</span>
+      </div>
+      <div id="map"></div>
+      <div class="vitals-bar">
+        <div class="vital-box"><div id="vHr" class="vital-val">--</div><div class="vital-lbl">HEART RATE (BPM)</div></div>
+        <div class="vital-box"><div id="vHrv" class="vital-val">--</div><div class="vital-lbl">HRV (MS)</div></div>
+        <div class="vital-box"><div id="vTemp" class="vital-val">--</div><div class="vital-lbl">SKIN TEMP (°C)</div></div>
+        <div class="vital-box"><div id="vImpact" class="vital-val">--</div><div class="vital-lbl">PEAK IMPACT (G)</div></div>
+      </div>
+    </div>
+
+    <!-- Right: Forensic Evidence Card -->
+    <div class="panel">
+      <div class="panel-hdr">
+        <span>BSA §63 FORENSIC EVIDENCE VAULT</span>
+        <span id="evIdLabel">--</span>
+      </div>
+      <div id="forensicEmpty" class="forensic-body" style="color:#64748b; text-align:center; padding-top:40px;">
+        Select or trigger an alert to inspect its ECDSA signature and BSA §63 draft.
+      </div>
+      <div id="forensicBody" class="forensic-body" style="display:none;">
+        <div id="evBanner" style="font-weight:800; color:#fda4af; margin-bottom:8px;"></div>
+        <div class="flags" id="flagStrip"></div>
+
+        <div><strong>40-Byte LoRa Frame (Hex):</strong></div>
+        <div id="fHex" class="code-box"></div>
+
+        <div><strong>SHA-256 Chain Hash:</strong></div>
+        <div id="fHash" class="code-box"></div>
+
+        <div><strong>ATECC608B / ECDSA P-256 Signature:</strong></div>
+        <div id="fSig" class="code-box"></div>
+
+        <div class="qr-wrap">
+          <img id="fQr" alt="Forensic QR" />
+          <div style="font-size:0.72rem; color:#94a3b8;">Offline QR-Verifiable Proof (BSA §63 / TN Act 5 of 2025)</div>
+        </div>
+
+        <button class="btn" onclick="openLegalDraft()">Export Printable BSA §63 Legal Draft</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let events = [];
+    let selectedEvent = null;
+    let marker = null;
+
+    // Initialize Leaflet Map (Chennai default)
+    const map = L.map("map").setView([13.0827, 80.2707], 13);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; OpenStreetMap contributors"
+    }).addTo(map);
+
+    function verifyHashChain() {
+      // events[0] is newest, events[i].forensics.prev_hash must match events[i+1].forensics.event_hash
+      let intact = true;
+      for (let i = 0; i < events.length - 1; i++) {
+        if (events[i].forensics.prev_hash !== events[i + 1].forensics.event_hash) {
+          intact = false;
+          break;
+        }
+      }
+      const badge = document.getElementById("chainStatus");
+      badge.className = intact ? "pill pill-ok" : "pill pill-warn";
+      badge.innerText = intact
+        ? `HASH CHAIN: INTACT (${events.length} BLOCKS)`
+        : "HASH CHAIN: TAMPER DETECTED!";
+    }
+
+    function renderFeed() {
+      const feed = document.getElementById("feed");
+      document.getElementById("alertCount").innerText = events.length;
+      if (!events.length) return;
+
+      feed.innerHTML = events.map((ev) => `
+        <div class="alert-item code-${ev.event_code} ${selectedEvent && selectedEvent.event_id === ev.event_id ? "active" : ""}"
+             onclick="selectEvent('${ev.event_id}')">
+          <div class="alert-title">${ev.event_id} — ${ev.event_label}</div>
+          <div class="alert-meta">Device: ${ev.device_id} | HR: ${ev.vitals.heart_rate_bpm} bpm | ${new Date(ev.timestamp_utc).toLocaleTimeString()}</div>
+        </div>
+      `).join("");
+    }
+
+    function selectEvent(eventId) {
+      const ev = events.find((e) => e.event_id === eventId);
+      if (!ev) return;
+      selectedEvent = ev;
+      renderFeed();
+
+      // Update Map
+      const { lat, lon } = ev.location;
+      document.getElementById("coordsLabel").innerText = `${lat}, ${lon}`;
+      map.setView([lat, lon], 15);
+      if (marker) map.removeLayer(marker);
+      marker = L.marker([lat, lon]).addTo(map)
+        .bindPopup(`<b>${ev.event_id}</b><br>${ev.event_label}<br>HR: ${ev.vitals.heart_rate_bpm} bpm`)
+        .openPopup();
+
+      // Update Vitals
+      document.getElementById("vHr").innerText = ev.vitals.heart_rate_bpm;
+      document.getElementById("vHrv").innerText = ev.vitals.hrv_ms;
+      document.getElementById("vTemp").innerText = ev.vitals.skin_temp_c;
+      document.getElementById("vImpact").innerText = ev.vitals.peak_impact_g;
+
+      // Update Forensics Panel
+      document.getElementById("forensicEmpty").style.display = "none";
+      document.getElementById("forensicBody").style.display = "block";
+      document.getElementById("evIdLabel").innerText = ev.event_id;
+      document.getElementById("evBanner").innerText = ev.event_label;
+      document.getElementById("fHex").innerText = ev.raw_40b_hex;
+      document.getElementById("fHash").innerText = ev.forensics.event_hash;
+      document.getElementById("fSig").innerText = ev.forensics.ecdsa_signature;
+      document.getElementById("fQr").src = ev.forensics.qr_data_url;
+
+      const f = ev.meta_flags;
+      document.getElementById("flagStrip").innerHTML = `
+        <span class="flag ${f.opt_out_expired ? "on" : ""}">Opt-Out Expired: ${f.opt_out_expired ? "YES" : "NO"}</span>
+        <span class="flag ${f.skin_contact_lost ? "on" : ""}">Skin-Contact Loss: ${f.skin_contact_lost ? "YES" : "NO"}</span>
+        <span class="flag ${f.encrypted_audio_locked ? "on" : ""}">Local Audio Locked: ${f.encrypted_audio_locked ? "YES" : "NO"}</span>
+      `;
+    }
+
+    function openLegalDraft() {
+      if (!selectedEvent) return;
+      const ev = selectedEvent;
+      const win = window.open("", "_blank");
+      win.document.write(`
+        <html><head><title>BSA §63 Draft — ${ev.event_id}</title>
+        <style>body{font-family:Georgia,serif;max-width:740px;margin:30px auto;color:#111;line-height:1.5}
+        .box{border:1px solid #333;padding:14px;margin:14px 0;background:#f9fafb} code{word-break:break-all;font-size:12px}</style></head>
+        <body>
+          <h2>KAVACH-PULSE — ELECTRONIC EVIDENCE CERTIFICATE DRAFT</h2>
+          <p><strong>Applicable Statutes:</strong> Section 63, Bharatiya Sakshya Adhiniyam (BSA), 2023 &amp; Tamil Nadu Act 5 of 2025</p>
+          <div class="box">
+            <strong>Event ID:</strong> ${ev.event_id}<br>
+            <strong>Wearable Device ID:</strong> ${ev.device_id} (Seq #${ev.seq_num})<br>
+            <strong>Alert Classification:</strong> ${ev.event_label}<br>
+            <strong>Timestamp (UTC):</strong> ${ev.timestamp_utc}<br>
+            <strong>GNSS Coordinates:</strong> ${ev.location.lat}, ${ev.location.lon}<br>
+            <strong>Biometrics &amp; IMU:</strong> HR ${ev.vitals.heart_rate_bpm} bpm | HRV ${ev.vitals.hrv_ms} ms | Skin Temp ${ev.vitals.skin_temp_c} °C | Peak Impact ${ev.vitals.peak_impact_g} G
+          </div>
+          <div class="box">
+            <strong>Cryptographic Integrity Proof (Hardware-Backed Chain):</strong><br>
+            <p><strong>Raw 40-Byte LoRa Frame:</strong><br><code>${ev.raw_40b_hex}</code></p>
+            <p><strong>Previous Block Hash:</strong><br><code>${ev.forensics.prev_hash}</code></p>
+            <p><strong>SHA-256 Event Hash:</strong><br><code>${ev.forensics.event_hash}</code></p>
+            <p><strong>ECDSA P-256 Signature:</strong><br><code>${ev.forensics.ecdsa_signature}</code></p>
+            <img src="${ev.forensics.qr_data_url}" width="150" />
+          </div>
+          <p><em>Declaration: This electronic record was generated automatically by the KAVACH-PULSE ingestion gateway from a cryptographically signed 40-byte LoRa frame without manual alteration. Ready for Part A (Device Owner/Custodian) and Part B (Expert) countersignature under BSA §63.</em></p>
+          <button onclick="window.print()" style="padding:10px 18px;font-size:15px;">Print / Save as PDF</button>
+        </body></html>
+      `);
+      win.document.close();
+    }
+
+    async function loadInitial() {
+      const res = await fetch("/api/events");
+      const data = await res.json();
+      events = data.events || [];
+      verifyHashChain();
+      renderFeed();
+      if (events.length) selectEvent(events[0].event_id);
+    }
+
+    function connectWS() {
+      const proto = location.protocol === "https:" ? "wss" : "ws";
+      const ws = new WebSocket(`${proto}://${location.host}/ws/alerts`);
+      ws.onopen = () => {
+        const b = document.getElementById("wsStatus");
+        b.className = "pill pill-ok";
+        b.innerText = "WS: LIVE";
+      };
+      ws.onmessage = (msg) => {
+        const record = JSON.parse(msg.data);
+        events.unshift(record);
+        verifyHashChain();
+        selectEvent(record.event_id);
+      };
+      ws.onclose = () => {
+        const b = document.getElementById("wsStatus");
+        b.className = "pill pill-warn";
+        b.innerText = "WS: RECONNECTING...";
+        setTimeout(connectWS, 2000);
+      };
+    }
+
+    loadInitial();
+    connectWS();
+  </script>
+</body>
+</html>

@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KAVACH-PULSE | Virtual Wristband</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 16px; max-width: 440px; margin-inline: auto; }
+    h1 { font-size: 1.25rem; color: #2dd4bf; margin-bottom: 4px; }
+    .sub { font-size: 0.85rem; color: #94a3b8; margin-bottom: 16px; }
+    .card { background: #1e293b; border-radius: 12px; padding: 14px; margin-bottom: 14px; border: 1px solid #334155; }
+    button { width: 100%; padding: 14px; border: none; border-radius: 10px; font-weight: 700; font-size: 0.95rem; cursor: pointer; margin-bottom: 10px; color: #fff; }
+    .btn-c1 { background: #e11d48; }
+    .btn-c2 { background: #d97706; }
+    .btn-c3 { background: #7c3aed; }
+    .btn-cancel { background: #10b981; font-size: 1.1rem; padding: 18px; }
+    .timer-box { display: none; text-align: center; background: #450a0a; border: 2px solid #f43f5e; border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+    .count { font-size: 2.5rem; font-weight: 800; color: #fda4af; }
+    code { display: block; word-break: break-all; font-size: 0.75rem; background: #020617; padding: 8px; border-radius: 6px; color: #38bdf8; margin-top: 6px; }
+    img.qr { display: block; width: 170px; margin: 12px auto 4px; border-radius: 8px; background: #fff; padding: 6px; }
+  </style>
+</head>
+<body>
+  <h1>KAVACH-PULSE Wristband Twin</h1>
+  <div class="sub">Device: KP-00001 | Protocol: 40-Byte Binary LoRa</div>
+
+  <div id="timerBox" class="timer-box">
+    <div id="timerLabel" style="font-weight:700;">HAPTIC OPT-OUT WINDOW</div>
+    <div id="countdown" class="count">5s</div>
+    <p style="font-size:0.8rem; color:#fecdd3;">Do nothing to auto-escalate Critical SOS</p>
+    <button class="btn-cancel" onclick="cancelAlert()">TAP TO CANCEL (FALSE ALARM)</button>
+  </div>
+
+  <div class="card">
+    <button class="btn-c1" onclick="startCase1()">Case 1: Sudden Impact + Cardiac Shock (5s Opt-Out)</button>
+    <button class="btn-c2" onclick="startCase2()">Case 2: Sedation / Bradycardia (8s Demo Wake-Check)</button>
+    <button class="btn-c3" onclick="fireImmediate(3, 148, 22, 36.2, 6.4, 6)">Case 3: Strap-Break Tamper Burst (0s Instant)</button>
+  </div>
+
+  <div id="resultCard" class="card" style="display:none;">
+    <div id="statusBadge" style="font-weight:700; color:#2dd4bf;"></div>
+    <div style="font-size:0.8rem; margin-top:6px;">40-Byte LoRa Payload (Hex):</div>
+    <code id="hexOut"></code>
+    <div style="font-size:0.8rem; margin-top:8px;">SHA-256 Chain Hash:</div>
+    <code id="hashOut"></code>
+    <img id="qrImg" class="qr" alt="Forensic QR" />
+    <div style="text-align:center; font-size:0.75rem; color:#94a3b8;">Offline QR-Verifiable BSA §63 Draft</div>
+  </div>
+
+  <script>
+    let seq = 1;
+    let activeTimer = null;
+
+    function pack40Bytes(eventFlag, metaBits, lat, lon, hr, hrv, tempC, peakG) {
+      const buf = new ArrayBuffer(40);
+      const view = new DataView(buf);
+      const enc = new TextEncoder();
+
+      // 0..7: Device ID
+      const idBytes = enc.encode("KP-00001");
+      for (let i = 0; i < 8; i++) view.setUint8(i, idBytes[i] || 0);
+
+      view.setUint8(8, eventFlag);
+      view.setUint8(9, metaBits);
+      view.setUint32(10, Math.floor(Date.now() / 1000), false);
+      view.setFloat32(14, lat, false);
+      view.setFloat32(18, lon, false);
+      view.setUint16(22, hr, false);
+      view.setUint16(24, hrv, false);
+      view.setInt16(26, Math.round(tempC * 10), false);
+      view.setUint16(28, Math.round(peakG * 100), false);
+      view.setUint8(30, 88); // Battery %
+      view.setUint8(31, seq++ % 255);
+
+      // 32..39: Mock Hardware Tag
+      const tagBytes = enc.encode("ATECC608");
+      for (let i = 0; i < 8; i++) view.setUint8(32 + i, tagBytes[i]);
+
+      return buf;
+    }
+
+    function runCountdown(seconds, label, onExpire) {
+      cancelAlert();
+      let left = seconds;
+      document.getElementById("timerLabel").innerText = label;
+      document.getElementById("countdown").innerText = left + "s";
+      document.getElementById("timerBox").style.display = "block";
+      if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+
+      activeTimer = setInterval(() => {
+        left--;
+        document.getElementById("countdown").innerText = left + "s";
+        if (navigator.vibrate && left > 0) navigator.vibrate(150);
+        if (left <= 0) {
+          cancelAlert();
+          onExpire();
+        }
+      }, 1000);
+    }
+
+    function cancelAlert() {
+      if (activeTimer) clearInterval(activeTimer);
+      activeTimer = null;
+      document.getElementById("timerBox").style.display = "none";
+    }
+
+    function startCase1() {
+      runCountdown(5, "CASE 1: HIGH-G IMPACT — HAPTIC OPT-OUT", () => {
+        fireImmediate(1, 158, 18, 36.7, 9.4, 5); // opt-out expired + audio locked
+      });
+    }
+
+    function startCase2() {
+      runCountdown(8, "CASE 2: SILENT PROGRESSIVE WAKE-CHECK", () => {
+        fireImmediate(2, 46, 12, 35.1, 0.05, 1); // opt-out expired, bradycardia + temp drop
+      });
+    }
+
+    async function fireImmediate(flag, hr, hrv, temp, g, meta) {
+      // Defaults to Chennai coordinates
+      const lat = 13.0827, lon = 80.2707;
+      const payload = pack40Bytes(flag, meta, lat, lon, hr, hrv, temp, g);
+
+      const res = await fetch("/api/lora/ingest", {
+        method: "POST",
+        headers: { "Content-Type": "application/octet-stream" },
+        body: payload
+      });
+      const data = await res.json();
+
+      document.getElementById("resultCard").style.display = "block";
+      document.getElementById("statusBadge").innerText = `TRANSMITTED: ${data.event_id} — ${data.event_label}`;
+      document.getElementById("hexOut").innerText = data.raw_40b_hex;
+      document.getElementById("hashOut").innerText = data.forensics.event_hash;
+      document.getElementById("qrImg").src = data.forensics.qr_data_url;
+    }
+  </script>
+</body>
+</html>

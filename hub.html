@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KAVACH-PULSE | Mission Control Hub</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #0b1120; color: #f8fafc; padding: 24px; }
+    .container { max-width: 1080px; margin: 0 auto; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding-bottom: 18px; border-bottom: 1px solid #1e293b; margin-bottom: 22px; }
+    .title { font-size: 1.5rem; font-weight: 800; color: #2dd4bf; letter-spacing: 0.5px; }
+    .subtitle { font-size: 0.88rem; color: #94a3b8; margin-top: 4px; }
+    .controls { display: flex; gap: 10px; align-items: center; }
+    .stat-pill { background: #1e293b; border: 1px solid #334155; padding: 7px 12px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; color: #38bdf8; }
+    .btn-reset { background: #334155; color: #f8fafc; border: 1px solid #475569; padding: 8px 14px; border-radius: 8px; font-weight: 700; font-size: 0.8rem; cursor: pointer; }
+    .btn-reset:hover { background: #e11d48; border-color: #f43f5e; }
+    .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-bottom: 24px; }
+    .card { background: #111827; border: 1px solid #1f2937; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; justify-content: space-between; transition: 0.15s; }
+    .card:hover { border-color: #2dd4bf; transform: translateY(-2px); }
+    .tag { display: inline-block; font-size: 0.7rem; font-weight: 800; padding: 3px 9px; border-radius: 999px; margin-bottom: 10px; width: fit-content; }
+    .t-hw { background: #450a0a; color: #fda4af; }
+    .t-ops { background: #064e3b; color: #6ee7b7; }
+    .t-sec { background: #1e1b4b; color: #c4b5fd; }
+    .t-ai { background: #172554; color: #93c5fd; }
+    h2 { margin: 0 0 8px; font-size: 1.1rem; color: #f8fafc; }
+    p { margin: 0 0 16px; font-size: 0.84rem; color: #94a3b8; line-height: 1.5; }
+    .launch { display: inline-block; text-align: center; text-decoration: none; background: #0d9488; color: #fff; font-weight: 700; padding: 11px 16px; border-radius: 9px; font-size: 0.88rem; }
+    .launch:hover { background: #0f766e; }
+    .pitch-box { background: #0f172a; border: 1px solid #1e293b; border-radius: 14px; padding: 18px 20px; }
+    .pitch-box h3 { margin: 0 0 12px; font-size: 0.95rem; color: #2dd4bf; }
+    .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    .step { background: #111827; border: 1px solid #1f2937; border-radius: 10px; padding: 12px; font-size: 0.8rem; }
+    .step b { display: block; color: #38bdf8; margin-bottom: 4px; }
+    code { background: #020617; padding: 2px 5px; border-radius: 4px; color: #fda4af; }
+    @media (max-width: 820px) { .grid, .steps { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <div class="title">KAVACH-PULSE // UNIFIED MISSION CONTROL</div>
+        <div class="subtitle">Evidence-First Women’s Safety &amp; Zero-Upload Digital Security Ecosystem</div>
+      </div>
+      <div class="controls">
+        <span id="statEvents" class="stat-pill">SOS Events: 0</span>
+        <span id="statHashes" class="stat-pill">Protected Hashes: 0</span>
+        <button class="btn-reset" onclick="resetDemo()">Reset Demo State</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <div>
+          <span class="tag t-hw">PILLAR 1 · VIRTUAL HARDWARE TWIN</span>
+          <h2>Wearable Wristband Twin (40-Byte LoRa)</h2>
+          <p>Simulates on-device sensor fusion for Case 1 (Sudden Ambush + 5s opt-out), Case 2 (Sedation Bradycardia + silent wake-check), and Case 3 (Strap-Break Tamper).</p>
+        </div>
+        <a class="launch" href="/simulator" target="_blank">Open Wristband Simulator →</a>
+      </div>
+
+      <div class="card">
+        <div>
+          <span class="tag t-ops">PILLAR 2 · RESPONDER &amp; LEGAL CONSOLE</span>
+          <h2>Live Command &amp; BSA §63 Forensic Vault</h2>
+          <p>Real-time WebSocket alert feed, OpenStreetMap triangulation, SHA-256 hash-chain integrity check, ECDSA signatures, and printable BSA §63 / TN Act 5 of 2025 drafts.</p>
+        </div>
+        <a class="launch" href="/dashboard" target="_blank">Open Responder Dashboard →</a>
+      </div>
+
+      <div class="card">
+        <div>
+          <span class="tag t-sec">PILLAR 3 · SURVIVOR STEALTH UX</span>
+          <h2>Disguised Calculator Decoy Vault</h2>
+          <p>Functions as an everyday calculator. Enter <code>2580=</code> to unlock the SHA-256 sealed domestic-abuse evidence locker, or <code>9119=</code> to fire a silent duress SOS.</p>
+        </div>
+        <a class="launch" href="/vault" target="_blank">Open Decoy Vault →</a>
+      </div>
+
+      <div class="card">
+        <div>
+          <span class="tag t-ai">PILLAR 4 · ZERO-UPLOAD ANTI-NCII</span>
+          <h2>Client-Side DCT Perceptual Hashing</h2>
+          <p>Extracts 64-bit DCT frequency hashes locally in the browser (0 bytes uploaded). Detects Gaussian blur, compression, and color-inverted leaks and drafts IT Act §79 notices.</p>
+        </div>
+        <a class="launch" href="/phash" target="_blank">Open Anti-NCII Shield →</a>
+      </div>
+    </div>
+
+    <div class="pitch-box">
+      <h3>2-MINUTE LIVE JUDGE WALKTHROUGH SEQUENCE</h3>
+      <div class="steps">
+        <div class="step">
+          <b>1. Off-Grid Ambush (35s)</b>
+          Open <code>/dashboard</code> &amp; <code>/simulator</code> side-by-side. Trigger Case 1, leave hands off for 5s, and show the live map pin + QR forensic draft.
+        </div>
+        <div class="step">
+          <b>2. Sedation Blindspot (25s)</b>
+          Trigger Case 2 on <code>/simulator</code> to show silent progressive wake-check for bradycardia/spiked drinks without alerting the attacker.
+        </div>
+        <div class="step">
+          <b>3. Domestic Abuse Stealth (25s)</b>
+          Open <code>/vault</code>. Type <code>9119=</code> to fire a silent SOS while staying a calculator, then <code>2580=</code> to reveal the hashed evidence locker.
+        </div>
+        <div class="step">
+          <b>4. Adversarial Anti-NCII (35s)</b>
+          Open <code>/phash</code>. Hash a photo locally, test the blurred/inverted variant, and generate the 24-hour IT Act §79 takedown notice.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    async function refreshStats() {
+      try {
+        const res = await fetch("/api/status");
+        const data = await res.json();
+        document.getElementById("statEvents").innerText = `SOS Events: ${data.events_count}`;
+        document.getElementById("statHashes").innerText = `Protected Hashes: ${data.protected_hashes_count}`;
+      } catch (e) {}
+    }
+
+    async function resetDemo() {
+      await fetch("/api/reset", { method: "POST" });
+      refreshStats();
+    }
+
+    refreshStats();
+    setInterval(refreshStats, 3000);
+  </script>
+</body>
+</html>

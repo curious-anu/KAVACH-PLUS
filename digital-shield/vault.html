@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calculator</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 16px; }
+    .shell { width: 100%; max-width: 360px; background: #1e293b; border-radius: 20px; padding: 18px; border: 1px solid #334155; box-shadow: 0 20px 40px rgba(0,0,0,0.4); }
+    .display { background: #020617; color: #f8fafc; font-size: 2.2rem; text-align: right; padding: 18px 14px; border-radius: 12px; margin-bottom: 14px; overflow-x: auto; font-variant-numeric: tabular-nums; }
+    .keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    button.key { padding: 18px 0; font-size: 1.2rem; font-weight: 700; border: none; border-radius: 12px; background: #334155; color: #f8fafc; cursor: pointer; }
+    button.key:active { transform: scale(0.96); }
+    button.op { background: #0d9488; }
+    button.eq { background: #2563eb; grid-column: span 2; }
+    button.clr { background: #475569; }
+    .hint { text-align: center; font-size: 0.72rem; color: #64748b; margin-top: 14px; }
+
+    /* Hidden Vault UI */
+    #vaultView { display: none; }
+    .vault-hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .vault-title { font-weight: 800; color: #2dd4bf; font-size: 1rem; }
+    .btn-hide { background: #475569; color: #fff; border: none; padding: 6px 12px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 0.8rem; }
+    textarea { width: 100%; height: 80px; background: #020617; color: #f8fafc; border: 1px solid #334155; border-radius: 10px; padding: 10px; font-family: inherit; resize: none; margin-bottom: 8px; }
+    .btn-action { width: 100%; padding: 11px; border: none; border-radius: 10px; font-weight: 700; cursor: pointer; margin-bottom: 8px; color: #fff; }
+    .btn-save { background: #0d9488; }
+    .btn-sos { background: #e11d48; }
+    .log-list { max-height: 200px; overflow-y: auto; margin-top: 8px; }
+    .log-item { background: #0f172a; border-left: 3px solid #2dd4bf; padding: 8px 10px; border-radius: 8px; margin-bottom: 8px; font-size: 0.78rem; }
+    .log-hash { font-family: monospace; font-size: 0.65rem; color: #38bdf8; word-break: break-all; margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <!-- Disguised Calculator View -->
+    <div id="calcView">
+      <div id="display" class="display">0</div>
+      <div class="keys">
+        <button class="key clr" onclick="clearDisp()">C</button>
+        <button class="key clr" onclick="backspace()">⌫</button>
+        <button class="key op" onclick="press('/')">÷</button>
+        <button class="key op" onclick="press('*')">×</button>
+
+        <button class="key" onclick="press('7')">7</button>
+        <button class="key" onclick="press('8')">8</button>
+        <button class="key" onclick="press('9')">9</button>
+        <button class="key op" onclick="press('-')">−</button>
+
+        <button class="key" onclick="press('4')">4</button>
+        <button class="key" onclick="press('5')">5</button>
+        <button class="key" onclick="press('6')">6</button>
+        <button class="key op" onclick="press('+')">+</button>
+
+        <button class="key" onclick="press('1')">1</button>
+        <button class="key" onclick="press('2')">2</button>
+        <button class="key" onclick="press('3')">3</button>
+        <button class="key" onclick="press('.')">.</button>
+
+        <button class="key" onclick="press('0')" style="grid-column: span 2;">0</button>
+        <button class="key eq" onclick="evaluateCalc()">=</button>
+      </div>
+      <div class="hint">Demo PINs: 2580= (Unlock Vault) | 9119= (Silent Duress SOS)</div>
+    </div>
+
+    <!-- Hidden Survivor Vault View -->
+    <div id="vaultView">
+      <div class="vault-hdr">
+        <div class="vault-title">KAVACH DECOY VAULT</div>
+        <button class="btn-hide" onclick="hideVault()">Quick Hide</button>
+      </div>
+      <textarea id="noteInput" placeholder="Log incident details (sealed locally with SHA-256 timestamp)..."></textarea>
+      <button class="btn-action btn-save" onclick="saveEvidence()">Seal Incident Note (BSA §63 Hash)</button>
+      <button class="btn-action btn-sos" onclick="fireSilentSOS(true)">Send Silent SOS to Dashboard</button>
+      <div id="sosFeedback" style="font-size:0.75rem; color:#fda4af; text-align:center; margin-bottom:6px;"></div>
+      <div id="logList" class="log-list"></div>
+    </div>
+  </div>
+
+  <script>
+    let expr = "";
+    let seq = 1;
+    const VAULT_PIN = "2580";
+    const DURESS_PIN = "9119";
+
+    function updateDisp(val) {
+      document.getElementById("display").innerText = val || "0";
+    }
+    function press(ch) {
+      expr += ch;
+      updateDisp(expr);
+    }
+    function clearDisp() {
+      expr = "";
+      updateDisp("0");
+    }
+    function backspace() {
+      expr = expr.slice(0, -1);
+      updateDisp(expr);
+    }
+
+    async function evaluateCalc() {
+      if (expr === VAULT_PIN) {
+        expr = "";
+        updateDisp("0");
+        document.getElementById("calcView").style.display = "none";
+        document.getElementById("vaultView").style.display = "block";
+        renderLogs();
+        return;
+      }
+      if (expr === DURESS_PIN) {
+        // Stay disguised as a calculator while silently firing SOS
+        expr = "";
+        updateDisp("0");
+        await fireSilentSOS(false);
+        return;
+      }
+      try {
+        const clean = expr.replace(/[^0-9+\-*/.]/g, "");
+        const result = Function(`"use strict"; return (${clean})`)();
+        expr = String(Number.isFinite(result) ? Number(result.toFixed(6)) : "Error");
+        updateDisp(expr);
+      } catch {
+        expr = "";
+        updateDisp("Error");
+      }
+    }
+
+    function hideVault() {
+      document.getElementById("vaultView").style.display = "none";
+      document.getElementById("calcView").style.display = "block";
+      document.getElementById("sosFeedback").innerText = "";
+    }
+
+    async function sha256Hex(text) {
+      const data = new TextEncoder().encode(text);
+      const hashBuf = await crypto.subtle.digest("SHA-256", data);
+      return Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    async function saveEvidence() {
+      const note = document.getElementById("noteInput").value.trim();
+      if (!note) return;
+      const ts = new Date().toISOString();
+      const hash = await sha256Hex(`${ts}|${note}`);
+      const logs = JSON.parse(localStorage.getItem("kp_vault_logs") || "[]");
+      logs.unshift({ ts, note, hash });
+      localStorage.setItem("kp_vault_logs", JSON.stringify(logs));
+      document.getElementById("noteInput").value = "";
+      renderLogs();
+    }
+
+    function renderLogs() {
+      const logs = JSON.parse(localStorage.getItem("kp_vault_logs") || "[]");
+      const el = document.getElementById("logList");
+      if (!logs.length) {
+        el.innerHTML = `<div style="font-size:0.75rem;color:#64748b;text-align:center;">No sealed incident notes yet.</div>`;
+        return;
+      }
+      el.innerHTML = logs.map(item => `
+        <div class="log-item">
+          <div style="color:#94a3b8;font-size:0.68rem;">${new Date(item.ts).toLocaleString()}</div>
+          <div style="margin-top:3px;">${item.note}</div>
+          <div class="log-hash">SHA-256: ${item.hash}</div>
+        </div>
+      `).join("");
+    }
+
+    async function fireSilentSOS(showFeedback) {
+      const buf = new ArrayBuffer(40);
+      const view = new DataView(buf);
+      const enc = new TextEncoder();
+      const idBytes = enc.encode("KP-VAULT");
+      for (let i = 0; i < 8; i++) view.setUint8(i, idBytes[i] || 0);
+      view.setUint8(8, 1); // Case 1 Critical SOS
+      view.setUint8(9, 5); // Opt-out expired + Audio locked
+      view.setUint32(10, Math.floor(Date.now() / 1000), false);
+      view.setFloat32(14, 13.0827, false);
+      view.setFloat32(18, 80.2707, false);
+      view.setUint16(22, 134, false); // Elevated HR
+      view.setUint16(24, 24, false);
+      view.setInt16(26, 366, false);
+      view.setUint16(28, 120, false);
+      view.setUint8(30, 85);
+      view.setUint8(31, seq++ % 255);
+      const tagBytes = enc.encode("DECOY-OS");
+      for (let i = 0; i < 8; i++) view.setUint8(32 + i, tagBytes[i]);
+
+      await fetch("/api/lora/ingest", {
+        method: "POST",
+        headers: { "Content-Type": "application/octet-stream" },
+        body: buf
+      });
+      if (showFeedback) {
+        document.getElementById("sosFeedback").innerText = "Silent SOS dispatched to Responder Dashboard.";
+      }
+    }
+  </script>
+</body>
+</html>

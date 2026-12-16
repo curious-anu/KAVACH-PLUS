@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KAVACH-PULSE | Zero-Upload Anti-NCII Shield</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #0b1120; color: #f8fafc; padding: 20px; }
+    .wrap { max-width: 960px; margin: 0 auto; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; border-bottom: 1px solid #1e293b; padding-bottom: 12px; }
+    h1 { margin: 0; font-size: 1.25rem; color: #2dd4bf; }
+    .badge { background: #064e3b; color: #34d399; border: 1px solid #059669; padding: 5px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .card { background: #111827; border: 1px solid #1f2937; border-radius: 14px; padding: 16px; }
+    h2 { margin: 0 0 10px; font-size: 0.95rem; color: #cbd5e1; }
+    .drop { border: 2px dashed #334155; border-radius: 12px; padding: 18px; text-align: center; background: #0f172a; margin-bottom: 12px; }
+    input[type="file"] { color: #94a3b8; font-size: 0.85rem; }
+    img.preview { max-width: 100%; max-height: 170px; border-radius: 8px; margin-top: 10px; display: none; border: 1px solid #334155; }
+    .code { background: #020617; color: #38bdf8; font-family: monospace; padding: 10px; border-radius: 8px; font-size: 0.85rem; word-break: break-all; margin: 8px 0 12px; border: 1px solid #1e293b; }
+    button { width: 100%; padding: 11px; border: none; border-radius: 9px; font-weight: 700; cursor: pointer; font-size: 0.88rem; color: #fff; margin-bottom: 8px; }
+    .btn-reg { background: #0d9488; }
+    .btn-scan { background: #e11d48; }
+    .btn-legal { background: #2563eb; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .alert-box { display: none; padding: 12px; border-radius: 10px; margin-top: 10px; font-size: 0.84rem; }
+    .alert-hit { background: #450a0a; border: 1px solid #f43f5e; color: #ffe4e6; }
+    .alert-ok { background: #064e3b; border: 1px solid #10b981; color: #d1fae5; }
+    .meta-note { font-size: 0.76rem; color: #94a3b8; line-height: 1.4; }
+    @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>KAVACH-PULSE // CLIENT-SIDE PERCEPTUAL HASHING (ANTI-NCII)</h1>
+      <span class="badge">RAW IMAGE UPLOADED: 0 BYTES</span>
+    </header>
+
+    <div class="grid">
+      <!-- Left: On-Device Protection Registration -->
+      <div class="card">
+        <h2>1. Protect Private Photo (100% On-Device)</h2>
+        <div class="drop">
+          <input type="file" id="protectInput" accept="image/*" />
+          <div class="meta-note" style="margin-top:6px;">
+            Processed locally via HTML5 Canvas (9×8 dHash). Raw file never leaves your browser.
+          </div>
+          <img id="protectPreview" class="preview" alt="Local Preview" />
+        </div>
+
+        <div class="meta-note">Computed 64-Bit Perceptual Hash (dHash):</div>
+        <div id="protectHash" class="code">Select an image to compute local hash...</div>
+
+        <button id="regBtn" class="btn-reg" disabled onclick="registerHash()">
+          Register Hash Only to Protection Index (16 Bytes)
+        </button>
+        <div id="regStatus" class="alert-box alert-ok"></div>
+      </div>
+
+      <!-- Right: Leak Crawler & IT Act §79 Takedown -->
+      <div class="card">
+        <h2>2. Simulate Leak Detection &amp; Auto-Takedown</h2>
+        <p class="meta-note">
+          Test against a simulated re-compressed Telegram/web leak (flips 2–3 bits) or upload a cropped/compressed version of the same photo to verify Hamming distance matching.
+        </p>
+
+        <button id="simLeakBtn" class="btn-scan" disabled onclick="simulateCompressedLeak()">
+          Simulate Dark-Web / Telegram Leak Match (Compressed Variant)
+        </button>
+
+        <div class="drop" style="padding:12px; margin-top:8px;">
+          <div class="meta-note" style="margin-bottom:6px;">Or test with a second edited/compressed file:</div>
+          <input type="file" id="scanInput" accept="image/*" />
+        </div>
+
+        <div id="matchBox" class="alert-box"></div>
+        <button id="takedownBtn" class="btn-legal" style="display:none; margin-top:10px;" onclick="openTakedownNotice()">
+          Generate IT Act §79 &amp; Rule 3(2)(b) Takedown Notice
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentHash = "";
+    let lastRegistered = null;
+    let lastMatchResult = null;
+    let lastLeakedHash = "";
+
+    // Compute 64-bit Difference Hash (dHash) 100% locally in browser
+// True Discrete Cosine Transform (DCT) pHash - Immune to Gaussian Blur & Resizing
+function computeDHash(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      // 1. Downscale to 32x32 grayscale
+      const N = 32;
+      const canvas = document.createElement("canvas");
+      canvas.width = N;
+      canvas.height = N;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0, N, N);
+      const px = ctx.getImageData(0, 0, N, N).data;
+
+      const matrix = [];
+      for (let y = 0; y < N; y++) {
+        matrix[y] = [];
+        for (let x = 0; x < N; x++) {
+          const idx = (y * N + x) * 4;
+          matrix[y][x] = 0.299 * px[idx] + 0.587 * px[idx + 1] + 0.114 * px[idx + 2];
+        }
+      }
+
+      // 2. 2D Discrete Cosine Transform (DCT)
+      const dct = [];
+      for (let u = 0; u < 8; u++) {
+        dct[u] = [];
+        for (let v = 0; v < 8; v++) {
+          let sum = 0;
+          for (let i = 0; i < N; i++) {
+            for (let j = 0; j < N; j++) {
+              sum += matrix[i][j] *
+                Math.cos(((2 * i + 1) * u * Math.PI) / (2 * N)) *
+                Math.cos(((2 * j + 1) * v * Math.PI) / (2 * N));
+            }
+          }
+          const cu = u === 0 ? 1 / Math.sqrt(2) : 1;
+          const cv = v === 0 ? 1 / Math.sqrt(2) : 1;
+          dct[u][v] = 0.25 * cu * cv * sum;
+        }
+      }
+
+      // 3. Compute Median of top 8x8 low frequencies (excluding DC term at [0][0])
+      const vals = [];
+      for (let u = 0; u < 8; u++) {
+        for (let v = 0; v < 8; v++) {
+          if (u === 0 && v === 0) continue;
+          vals.push(dct[u][v]);
+        }
+      }
+      vals.sort((a, b) => a - b);
+      const median = vals[Math.floor(vals.length / 2)];
+
+      // 4. Build 64-bit Hash
+      let bits = "";
+      for (let u = 0; u < 8; u++) {
+        for (let v = 0; v < 8; v++) {
+          bits += dct[u][v] > median ? "1" : "0";
+        }
+      }
+
+      let hex = "";
+      for (let i = 0; i < 64; i += 4) {
+        hex += parseInt(bits.slice(i, i + 4), 2).toString(16);
+      }
+      URL.revokeObjectURL(url);
+      resolve(hex);
+    };
+    img.onerror = reject;
+    img.src = url;
+  });
+}
+
+    document.getElementById("protectInput").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const preview = document.getElementById("protectPreview");
+      preview.src = URL.createObjectURL(file);
+      preview.style.display = "inline-block";
+
+      currentHash = await computeDHash(file);
+      document.getElementById("protectHash").innerText = currentHash;
+      document.getElementById("regBtn").disabled = false;
+    });
+
+    async function registerHash() {
+      const res = await fetch("/api/phash/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phash: currentHash })
+      });
+      lastRegistered = await res.json();
+      const box = document.getElementById("regStatus");
+      box.style.display = "block";
+      box.innerHTML = `<strong>Registered ${lastRegistered.hash_id}</strong><br>Only hash <code>${lastRegistered.phash}</code> was sent to the server. Raw image stayed on-device.`;
+      document.getElementById("simLeakBtn").disabled = false;
+    }
+
+    function flipBits(hex, count) {
+      let val = BigInt("0x" + hex);
+      for (let i = 0; i < count; i++) {
+        const bitPos = BigInt((i * 17 + 3) % 64);
+        val ^= (1n << bitPos);
+      }
+      return val.toString(16).padStart(16, "0");
+    }
+
+async function checkCandidateHash(candidateHex, sourceLabel) {
+  lastLeakedHash = candidateHex;
+  const res = await fetch("/api/phash/check", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ phash: candidateHex })
+  });
+  const data = await res.json();
+  lastMatchResult = data;
+
+  const box = document.getElementById("matchBox");
+  box.style.display = "block";
+
+  if (data.matched) {
+    box.className = "alert-box alert-hit";
+    const evasionTag = data.evasion_detected
+      ? `<span style="background:#b91c1c;padding:3px 8px;border-radius:4px;font-size:0.75rem;margin-left:8px;font-weight:700;display:inline-block;">ADVERSARIAL EVASION DETECTED (BLUR/FILTER)</span>`
+      : "";
+
+    box.innerHTML = `
+      <div style="margin-bottom:6px;">
+        <strong>NCII LEAK MATCH DETECTED (${sourceLabel})</strong>${evasionTag}
+      </div>
+      Protected ID: <b>${data.matched_entry.hash_id}</b><br>
+      Visual Similarity: <b>${data.similarity_pct}%</b> (Hamming Distance: ${data.hamming_distance}/64 bits)<br>
+      Leaked Variant Hash: <code>${candidateHex}</code>
+    `;
+    document.getElementById("takedownBtn").style.display = "block";
+  } else {
+    box.className = "alert-box alert-ok";
+    box.innerHTML = `<strong>No Protected Match Found</strong> (Hamming Distance: ${data.hamming_distance ?? "N/A"}/64 bits).`;
+    document.getElementById("takedownBtn").style.display = "none";
+  }
+}
+
+    function simulateCompressedLeak() {
+      if (!lastRegistered) return;
+      const mutated = flipBits(lastRegistered.phash, 3); // Mimics JPEG/Telegram re-compression
+      checkCandidateHash(mutated, "Mock Telegram Channel Crawler");
+    }
+
+    document.getElementById("scanInput").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const scanHash = await computeDHash(file);
+      checkCandidateHash(scanHash, "Uploaded Suspect Image");
+    });
+
+    function openTakedownNotice() {
+      if (!lastMatchResult || !lastMatchResult.matched) return;
+      const m = lastMatchResult.matched_entry;
+      const win = window.open("", "_blank");
+      win.document.write(`
+        <html><head><title>IT Act §79 Takedown Notice — ${m.hash_id}</title>
+        <style>body{font-family:Georgia,serif;max-width:740px;margin:30px auto;color:#111;line-height:1.55}
+        .box{border:1px solid #333;padding:14px;margin:14px 0;background:#f9fafb} code{font-size:13px}</style></head>
+        <body>
+          <h2>URGENT TAKEDOWN NOTICE — NON-CONSENSUAL INTIMATE IMAGERY (NCII)</h2>
+          <p><strong>To:</strong> The Grievance Officer / Chief Compliance Officer (Intermediary Platform)<br>
+          <strong>Statutory Authority:</strong> Section 79(3)(b) of the Information Technology Act, 2000 &amp; Rule 3(2)(b) of the IT (Intermediary Guidelines and Digital Media Ethics Code) Rules, 2021 (Mandatory 24-Hour Removal)</p>
+          <div class="box">
+            <strong>Protected Hash Reference:</strong> ${m.hash_id}<br>
+            <strong>Registered 64-Bit Perceptual Hash (dHash):</strong> <code>${m.phash}</code><br>
+            <strong>Detected Infringing Variant Hash:</strong> <code>${lastLeakedHash}</code><br>
+            <strong>Match Confidence:</strong> ${lastMatchResult.similarity_pct}% (Hamming Distance: ${lastMatchResult.hamming_distance}/64 bits)<br>
+            <strong>Timestamp (UTC):</strong> ${new Date().toISOString()}
+          </div>
+          <p>Notice is hereby served that content matching the above perceptual hash—registered privately on-device by the complainant without uploading raw imagery—has been detected on your platform without consent.</p>
+          <p>Under <strong>Rule 3(2)(b) of the IT Rules, 2021</strong>, you are legally obligated to disable access to this content within <strong>24 hours</strong> of receipt of this notice and preserve associated subscriber/upload logs for law enforcement under BSA Section 63, failing which safe-harbour immunity under Section 79(1) stands forfeited.</p>
+          <button onclick="window.print()" style="padding:10px 18px;font-size:15px;">Print / Save Takedown PDF</button>
+        </body></html>
+      `);
+      win.document.close();
+    }
+  </script>
+</body>
+</html>
